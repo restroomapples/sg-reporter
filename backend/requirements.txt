@@ -1,0 +1,14 @@
+# FastAPI Backend Requirements
+# Install with: pip install -r requirements.txt
+
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.4.2
+python-multipart==0.0.6
+
+# ShotGrid API
+shotgun_api3>=3.5.0
+
+# For CSV/Excel export (uncomment when implementing)
+# pandas==2.1.3
+# openpyxl==3.1.2
