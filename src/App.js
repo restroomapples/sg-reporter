@@ -313,6 +313,22 @@ export default function SGReportBuilder() {
       ];
     });
   };
+  const duplicateAggregation = useCallback((index) => {
+    setAggFields((prev) => {
+      const source = prev[index];
+      if (!source) return prev;
+      const copyId = `agg_${source.id || "field"}_${Date.now()}_${aggIdRef.current++}`;
+      const copy = {
+        ...source,
+        _colId: copyId,
+        customLabel: source.customLabel ? `${source.customLabel} Copy` : `${source.label || "Aggregation"} Copy`,
+        conditions: (source.conditions || []).map((cond) => ({ ...cond })),
+      };
+      const next = [...prev];
+      next.splice(index + 1, 0, copy);
+      return next;
+    });
+  }, []);
 
   const updateAggCustomLabel = useCallback((colId, nextLabel) => {
     if (!colId || colId === "__count__") return;
@@ -827,6 +843,13 @@ export default function SGReportBuilder() {
                             borderColor: !isVariance && conditions.length ? "#D4830A" : "#DDE1E9",
                             color: !isVariance && conditions.length ? "#D4830A" : "#A0AAB8" }}>
                           {isVariance ? "fx" : `⧖${conditions.length > 0 ? ` ${conditions.length}` : ""}`}
+                        </button>
+                        <button
+                          onClick={() => duplicateAggregation(i)}
+                          title="Duplicate aggregation"
+                          style={{ background:"none", border:"none", cursor:"pointer", color:"#8A94A6", fontSize:11, padding:"0 2px" }}
+                        >
+                          ⧉
                         </button>
                         <button
                           onClick={() => setAggFields((p) => { const a=[...p]; [a[i],a[i-1]]=[a[i-1],a[i]]; return a; })}
