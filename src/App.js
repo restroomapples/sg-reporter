@@ -784,6 +784,21 @@ export default function SGReportBuilder() {
                   const conditions = f.conditions || [];
                   const isOpen = expandedAgg === colId;
                   const isVariance = isVarianceAgg(f.agg);
+                  const actionBtnBase = {
+                    width: 20,
+                    height: 20,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#fff",
+                    border: "1px solid #DDE1E9",
+                    borderRadius: 4,
+                    padding: 0,
+                    lineHeight: 1,
+                    fontSize: 11.5,
+                    color: "#768196",
+                    flexShrink: 0,
+                  };
                   return (
                     <div key={colId} style={{ flexShrink:0, background:"#F7F8FC",
                       border:"1px solid #DDE1E9", borderRadius:5, overflow:"hidden" }}>
@@ -847,28 +862,37 @@ export default function SGReportBuilder() {
                         <button
                           onClick={() => duplicateAggregation(i)}
                           title="Duplicate aggregation"
-                          style={{ background:"none", border:"none", cursor:"pointer", color:"#8A94A6", fontSize:11, padding:"0 2px" }}
+                          style={{ ...actionBtnBase, cursor:"pointer" }}
                         >
                           ⧉
                         </button>
                         <button
                           onClick={() => setAggFields((p) => { const a=[...p]; [a[i],a[i-1]]=[a[i-1],a[i]]; return a; })}
                           disabled={i===0}
-                          style={{ background:"none", border:"none", cursor:i===0?"default":"pointer",
-                            color:i===0?"#D0D4DC":"#8A94A6", fontSize:11, padding:"0 2px" }}
+                          title="Move left"
+                          style={{ ...actionBtnBase, cursor:i===0?"default":"pointer",
+                            color:i===0?"#C4CBD8":"#768196", borderColor:i===0?"#E8EBF2":"#DDE1E9" }}
                         >
                           ↑
                         </button>
                         <button
                           onClick={() => setAggFields((p) => { const a=[...p]; [a[i],a[i+1]]=[a[i+1],a[i]]; return a; })}
                           disabled={i===aggFields.length-1}
-                          style={{ background:"none", border:"none", cursor:i===aggFields.length-1?"default":"pointer",
-                            color:i===aggFields.length-1?"#D0D4DC":"#8A94A6", fontSize:11, padding:"0 2px" }}
+                          title="Move right"
+                          style={{ ...actionBtnBase, cursor:i===aggFields.length-1?"default":"pointer",
+                            color:i===aggFields.length-1?"#C4CBD8":"#768196", borderColor:i===aggFields.length-1?"#E8EBF2":"#DDE1E9" }}
                         >
                           ↓
                         </button>
-                        <button onClick={() => setAggFields(p => p.filter((_,j) => j!==i))}
-                          style={{ background:"none", border:"none", cursor:"pointer", color:"#B04040", fontSize:11, padding:"0 2px", flexShrink:0 }}>✕</button>
+                        <button
+                          onClick={() => setAggFields(p => p.filter((_,j) => j!==i))}
+                          title="Remove aggregation"
+                          style={{ ...actionBtnBase, cursor:"pointer", color:"#B42318", borderColor:"#E6B1AC", background:"#FFF7F6" }}
+                        >
+                          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                            <path d="M1.5 3h9M4.5 1.6h3M2.7 3l.7 7h5.2l.7-7M4.8 5.1v3.3M7.2 5.1v3.3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </button>
                       </div>
 
                       {/* ── Collapsible conditions drawer */}
