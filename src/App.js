@@ -154,6 +154,19 @@ export default function SGReportBuilder() {
     setDisplayDetailFields(config.displayDetailFields || []);
     setLimit(typeof config.limit === "number" ? config.limit : 500);
   };
+  const switchEntityType = (nextEntityType) => {
+    if (!nextEntityType || nextEntityType === entityType) return;
+    // Clear entity-specific builder state so we don't carry invalid field refs across schemas.
+    setGroupFields([]);
+    setAggFields([]);
+    setFilters([]);
+    setDisplayGroupFields([]);
+    setDisplayDetailFields([]);
+    setExtraConditionFields([]);
+    setExpandedAgg(null);
+    setCondFieldTarget(null);
+    setEntityType(nextEntityType);
+  };
 
   // ── Schema: fetch on mount
   useEffect(() => {
@@ -526,7 +539,7 @@ export default function SGReportBuilder() {
     if (!tpl) return;
     if (tpl.entityType !== entityType) {
       setPendingTemplateConfig(tpl.config);
-      setEntityType(tpl.entityType);
+      switchEntityType(tpl.entityType);
     } else {
       applyTemplateConfig(tpl.config);
     }
@@ -572,7 +585,7 @@ export default function SGReportBuilder() {
         {/* Entity type selector */}
         <div style={{ display:"flex", alignItems:"center", gap:6 }}>
           <span style={{ fontSize:10.5, fontWeight:700, color:"#8A94A6", letterSpacing:"0.05em" }}>ENTITY</span>
-          <select value={entityType} onChange={e => setEntityType(e.target.value)}
+          <select value={entityType} onChange={e => switchEntityType(e.target.value)}
             style={{ border:"1.5px solid #BDD0FF", borderRadius:5, padding:"4px 10px",
               fontSize:13, fontWeight:600, color:"#0A1628", background:"#F0F4FF", cursor:"pointer", outline:"none" }}>
             {["Shot", "Task", "Sequence"].map(e => <option key={e}>{e}</option>)}
