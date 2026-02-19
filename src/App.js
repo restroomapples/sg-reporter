@@ -38,7 +38,11 @@ const isVarianceAgg = (agg) => agg === "Variance (A-B)" || agg === "Variance % (
 const getOpsForField = (fieldType) =>
   fieldType === "multi_entity" || fieldType === "entity"
     ? ["type is", "type is not", "is", "is not", "contains", "is empty"]
-    : ["is", "is not", "contains", "greater than", "less than", "is empty"];
+    : fieldType === "boolean"
+      ? ["is true", "is false", "is empty"]
+      : ["is", "is not", "contains", "greater than", "less than", "is empty"];
+
+const opNeedsValue = (op) => !["is empty", "is true", "is false"].includes(op);
 
 export default function SGReportBuilder() {
   // ── Core state
@@ -261,7 +265,7 @@ export default function SGReportBuilder() {
   const filterId = useRef(1);
   const addFilterForField = (field) => {
     if (!field?.id) return;
-    setFilters((p) => [...p, { id: filterId.current++, field, op: "is", value: "" }]);
+    setFilters((p) => [...p, { id: filterId.current++, field, op: field.type === "boolean" ? "is true" : "is", value: "" }]);
   };
   const addFilter = () => {
     const f = schema[0];
@@ -983,7 +987,13 @@ export default function SGReportBuilder() {
                               </span>
                               <select value={cond.field}
                                 onChange={e => setAggFields(p => p.map((a,j) => j!==i ? a : {
-                                  ...a, conditions: a.conditions.map((c,k) => k===ci ? {...c, field:e.target.value} : c)
+                                  ...a, conditions: a.conditions.map((c,k) => {
+                                    if (k !== ci) return c;
+                                    const nextField = conditionFieldMap.get(e.target.value);
+                                    const nextOps = getOpsForField(nextField?.type);
+                                    const nextOp = nextOps.includes(c.op) ? c.op : nextOps[0];
+                                    return { ...c, field: e.target.value, op: nextOp, value: opNeedsValue(nextOp) ? c.value : "" };
+                                  })
                                 }))}
                                 style={{ border:"1px solid #DDE1E9", borderRadius:3, padding:"2px 4px", fontSize:10.5, background:"#fff", flex:1, minWidth:0 }}>
                                 {conditionFields.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -997,12 +1007,12 @@ export default function SGReportBuilder() {
                               </button>
                               <select value={cond.op}
                                 onChange={e => setAggFields(p => p.map((a,j) => j!==i ? a : {
-                                  ...a, conditions: a.conditions.map((c,k) => k===ci ? {...c, op:e.target.value} : c)
+                                  ...a, conditions: a.conditions.map((c,k) => k===ci ? {...c, op:e.target.value, value: opNeedsValue(e.target.value) ? c.value : ""} : c)
                                 }))}
                                 style={{ border:"1px solid #DDE1E9", borderRadius:3, padding:"2px 4px", fontSize:10.5, background:"#fff" }}>
                                 {getOpsForField(conditionFieldMap.get(cond.field)?.type).map(o => <option key={o}>{o}</option>)}
                               </select>
-                              {cond.op !== "is empty" && (() => {
+                              {opNeedsValue(cond.op) && (() => {
                                 const fieldMeta = conditionFieldMap.get(cond.field);
                                 if (fieldMeta?.type === "status") {
                                   return (
@@ -1083,9 +1093,14 @@ export default function SGReportBuilder() {
                           )}
                           <button
                             onClick={() => setAggFields(p => p.map((a,j) => j!==i ? a : {
-                              ...a, conditions: [...(a.conditions||[]),
-                                { field: (a.id && conditionFieldMap.has(a.id)) ? a.id : (conditionFields.find(s=>s.type==="status")?.id || conditionFields[0]?.id || "sg_status_list"),
-                                  op: "is", value: Object.values(statusMap)[0]?.label || "Final" }]
+                              ...a, conditions: [...(a.conditions||[]), (() => {
+                                const fallbackField = conditionFields.find(s=>s.type==="status") || conditionFields[0] || { id: "sg_status_list", type: "status" };
+                                const chosenField = ((a.id && conditionFieldMap.get(a.id)) || fallbackField);
+                                const ops = getOpsForField(chosenField.type);
+                                const op = ops[0] || "is";
+                                const defaultValue = chosenField.type === "status" ? (Object.values(statusMap)[0]?.label || "Final") : "";
+                                return { field: chosenField.id, op, value: opNeedsValue(op) ? defaultValue : "" };
+                              })()]
                             }))}
                             style={{ fontSize:10, color:"#4A72F5", background:"none", border:"none",
                               cursor:"pointer", fontWeight:600, textAlign:"left", padding:"2px 0" }}>
@@ -1269,19 +1284,30 @@ export default function SGReportBuilder() {
                       style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:"#B04040", fontSize:11 }}>✕</button>
                   </div>
                   <select value={f.field.id}
-                    onChange={e => { const nf=conditionFieldMap.get(e.target.value); setFilters(p=>p.map((x,j)=>j===i&&nf?{...x,field:nf}:x)); }}
+                    onChange={e => {
+                      const nf = conditionFieldMap.get(e.target.value);
+                      if (!nf) return;
+                      const nextOps = getOpsForField(nf.type);
+                      setFilters((p) =>
+                        p.map((x, j) => {
+                          if (j !== i) return x;
+                          const nextOp = nextOps.includes(x.op) ? x.op : nextOps[0];
+                          return { ...x, field: nf, op: nextOp, value: opNeedsValue(nextOp) ? x.value : "" };
+                        })
+                      );
+                    }}
                     style={{ width:"100%", border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 6px",
                       fontSize:12, marginBottom:5, background:"#fff" }}>
                     {conditionFields.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                   </select>
                   <div style={{ display:"flex", gap:5 }}>
                     <select value={f.op}
-                      onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,op:e.target.value}:x))}
+                      onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,op:e.target.value, value: opNeedsValue(e.target.value) ? x.value : ""}:x))}
                       style={{ flex:1, border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 5px",
                         fontSize:11.5, background:"#fff" }}>
                       {getOpsForField(f.field.type).map(o=><option key={o}>{o}</option>)}
                     </select>
-                    {f.field.type === "status" ? (
+                    {!opNeedsValue(f.op) ? null : f.field.type === "status" ? (
                       <select value={f.value}
                         onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,value:e.target.value}:x))}
                         style={{ flex:1, border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 5px", fontSize:11.5, background:"#fff" }}>

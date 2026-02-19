@@ -59,6 +59,16 @@ export const getEntityRefs = (row, fieldId) => {
 // options: { statusMap?: Record<string,{label:string}>, statusFields?: Set<string> }
 export const applyConditions = (rows, conditions = [], conjunction = "AND", options = {}) => {
   if (!conditions.length) return rows;
+  const toBool = (value) => {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    if (typeof value === "string") {
+      const low = value.trim().toLowerCase();
+      if (["true", "1", "yes", "y"].includes(low)) return true;
+      if (["false", "0", "no", "n"].includes(low)) return false;
+    }
+    return null;
+  };
   const match = (row, c) => {
     const candidates = Object.keys(row).filter((k) => k === c.field || k.startsWith(c.field + "."));
     const typeVals = candidates
@@ -66,10 +76,10 @@ export const applyConditions = (rows, conditions = [], conjunction = "AND", opti
       .map((k) => row[k])
       .filter((v) => v !== null && v !== undefined)
       .map((v) => String(v));
-    const rawVals = candidates
+    const nativeVals = candidates
       .map((k) => row[k])
-      .filter((v) => v !== null && v !== undefined)
-      .map((v) => String(v));
+      .filter((v) => v !== null && v !== undefined);
+    const rawVals = nativeVals.map((v) => String(v));
     const hasVals = rawVals.length > 0;
     const isStatusField = options.statusFields?.has(c.field);
     const labelVals = isStatusField ? rawVals.map((v) => String(options.statusMap?.[v]?.label ?? v)) : rawVals;
@@ -84,6 +94,10 @@ export const applyConditions = (rows, conditions = [], conjunction = "AND", opti
         return uniqVals.some((v) => v === c.value);
       case "is not":
         return !hasVals || uniqVals.every((v) => v !== c.value);
+      case "is true":
+        return nativeVals.some((v) => toBool(v) === true);
+      case "is false":
+        return nativeVals.some((v) => toBool(v) === false);
       case "contains":
         return uniqVals.some((v) => v.toLowerCase().includes(c.value.toLowerCase()));
       case "greater than": {

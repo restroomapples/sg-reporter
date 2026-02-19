@@ -57,7 +57,7 @@ SG_TYPE_MAP = {
     "multi_entity": "multi_entity",
     "status_list":  "status",
     "list":         "text",
-    "checkbox":     "text",
+    "checkbox":     "boolean",
 }
 
 DEFAULT_STATUS_MAP = {
@@ -353,6 +353,12 @@ def search_entity(req: SearchRequest):
 
         if op == "is empty":
             sg_filters.append([field, "is", None])
+            continue
+        if op == "is true":
+            sg_filters.append([field, "is", True])
+            continue
+        if op == "is false":
+            sg_filters.append([field, "is", False])
             continue
 
         mapped_op = op_map.get(op)
