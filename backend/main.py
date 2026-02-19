@@ -354,6 +354,9 @@ def search_entity(req: SearchRequest):
         if op == "is empty":
             sg_filters.append([field, "is", None])
             continue
+        if op == "is not empty":
+            sg_filters.append([field, "is_not", None])
+            continue
         if op == "is true":
             sg_filters.append([field, "is", True])
             continue

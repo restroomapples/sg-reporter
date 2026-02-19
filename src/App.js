@@ -37,12 +37,12 @@ const writeTemplates = (templates) => {
 const isVarianceAgg = (agg) => agg === "Variance (A-B)" || agg === "Variance % ((A-B)/B)" || agg === "Ratio (A/B)";
 const getOpsForField = (fieldType) =>
   fieldType === "multi_entity" || fieldType === "entity"
-    ? ["type is", "type is not", "is", "is not", "contains", "is empty"]
+    ? ["type is", "type is not", "is", "is not", "contains", "is empty", "is not empty"]
     : fieldType === "boolean"
-      ? ["is true", "is false", "is empty"]
-      : ["is", "is not", "contains", "greater than", "less than", "is empty"];
+      ? ["is true", "is false", "is empty", "is not empty"]
+      : ["is", "is not", "contains", "greater than", "less than", "is empty", "is not empty"];
 
-const opNeedsValue = (op) => !["is empty", "is true", "is false"].includes(op);
+const opNeedsValue = (op) => !["is empty", "is not empty", "is true", "is false"].includes(op);
 
 export default function SGReportBuilder() {
   // ── Core state

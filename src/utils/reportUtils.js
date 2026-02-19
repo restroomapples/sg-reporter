@@ -110,6 +110,8 @@ export const applyConditions = (rows, conditions = [], conjunction = "AND", opti
       }
       case "is empty":
         return !hasVals || uniqVals.every((v) => !v.trim());
+      case "is not empty":
+        return hasVals && uniqVals.some((v) => v.trim());
       default:
         return true;
     }
