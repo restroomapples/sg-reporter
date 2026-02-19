@@ -458,7 +458,7 @@ export default function SGReportBuilder() {
     // Clickable count — popover shows only the condition-filtered records
     if (agg === "Count" || agg === "Count Distinct") {
       return (
-        <button onClick={() => setPopover({ rows: filteredRows, fieldId: col.id })}
+        <button onClick={() => setPopover({ rows: filteredRows, fieldId: col.id, agg: col.agg, aggLabel: col.customLabel || col.label })}
           style={{ background:"none", border:"none", cursor:"pointer", color:"#4A72F5",
             fontWeight:600, fontSize:12.5, textDecoration:"underline dotted", padding:0 }}>
           {val}
@@ -1596,7 +1596,7 @@ export default function SGReportBuilder() {
       </div>
 
       {/* Detail Popover */}
-      {popover && <DetailPopover rows={popover.rows} fieldId={popover.fieldId} displayFieldId={entityDisplayFieldId} entityType={entityType} statusMap={statusMap} onClose={() => setPopover(null)}/>}
+      {popover && <DetailPopover rows={popover.rows} fieldId={popover.fieldId} displayFieldId={entityDisplayFieldId} entityType={entityType} statusMap={statusMap} agg={popover.agg} aggLabel={popover.aggLabel} onClose={() => setPopover(null)}/>}
     </div>
   );
 }
