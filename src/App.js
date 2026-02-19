@@ -150,13 +150,36 @@ export default function SGReportBuilder() {
   const PINNED_ID_W = 120;
   const PINNED_LEAF_LABEL_W = 220;
 
-  const applyTemplateConfig = (config) => {
+  const applyTemplateConfig = (config, schemaFields = schema) => {
     if (!config) return;
-    setGroupFields(config.groupFields || []);
-    setAggFields(config.aggFields || []);
-    setFilters(config.filters || []);
-    setDisplayGroupFields(config.displayGroupFields || []);
-    setDisplayDetailFields(config.displayDetailFields || []);
+    const byId = new Map((schemaFields || []).map((f) => [f.id, f]));
+    const rebindField = (f) => (f?.id ? (byId.get(f.id) || f) : f);
+    const normalizeOp = (fieldType, op) => {
+      const ops = getOpsForField(fieldType);
+      return ops.includes(op) ? op : ops[0];
+    };
+
+    setGroupFields((config.groupFields || []).map(rebindField));
+    setDisplayGroupFields((config.displayGroupFields || []).map(rebindField));
+    setDisplayDetailFields((config.displayDetailFields || []).map(rebindField));
+    setAggFields(
+      (config.aggFields || []).map((agg) => {
+        const nextField = agg?.id ? (byId.get(agg.id) || agg) : agg;
+        const conditions = (agg.conditions || []).map((c) => {
+          const condField = byId.get(c.field);
+          const op = normalizeOp(condField?.type, c.op);
+          return { ...c, field: condField?.id || c.field, op, value: opNeedsValue(op) ? c.value : "" };
+        });
+        return { ...agg, ...nextField, conditions };
+      })
+    );
+    setFilters(
+      (config.filters || []).map((flt) => {
+        const field = rebindField(flt.field);
+        const op = normalizeOp(field?.type, flt.op);
+        return { ...flt, field, op, value: opNeedsValue(op) ? flt.value : "" };
+      })
+    );
     setLimit(typeof config.limit === "number" ? config.limit : 500);
   };
   const switchEntityType = (nextEntityType) => {
@@ -186,7 +209,7 @@ export default function SGReportBuilder() {
 
       const pending = pendingTemplateRef.current;
       if (pending) {
-        applyTemplateConfig(pending);
+        applyTemplateConfig(pending, fields);
         setPendingTemplateConfig(null);
       } else {
         if (seqField) setGroupFields([seqField]);
@@ -600,7 +623,7 @@ export default function SGReportBuilder() {
       setPendingTemplateConfig(tpl.config);
       switchEntityType(tpl.entityType);
     } else {
-      applyTemplateConfig(tpl.config);
+      applyTemplateConfig(tpl.config, schema);
     }
     setTemplateMsg(`Template loaded: ${tpl.name}`);
   };
@@ -1273,7 +1296,9 @@ export default function SGReportBuilder() {
                 </button>
               </div>
               {filters.length === 0 && <div style={{ fontSize:12, color:"#A0AAB8" }}>No filters — all records shown</div>}
-              {filters.map((f, i) => (
+              {filters.map((f, i) => {
+                const fieldMeta = conditionFieldMap.get(f?.field?.id) || f.field;
+                return (
                 <div key={f.id} style={{ marginBottom:8, background:"#F7F8FC", borderRadius:6,
                   border:"1px solid #E4E7EE", padding:"8px 10px" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:4, marginBottom:6 }}>
@@ -1283,7 +1308,7 @@ export default function SGReportBuilder() {
                     <button onClick={() => setFilters(p => p.filter((_,j)=>j!==i))}
                       style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:"#B04040", fontSize:11 }}>✕</button>
                   </div>
-                  <select value={f.field.id}
+                  <select value={fieldMeta.id}
                     onChange={e => {
                       const nf = conditionFieldMap.get(e.target.value);
                       if (!nf) return;
@@ -1305,19 +1330,19 @@ export default function SGReportBuilder() {
                       onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,op:e.target.value, value: opNeedsValue(e.target.value) ? x.value : ""}:x))}
                       style={{ flex:1, border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 5px",
                         fontSize:11.5, background:"#fff" }}>
-                      {getOpsForField(f.field.type).map(o=><option key={o}>{o}</option>)}
+                      {getOpsForField(fieldMeta.type).map(o=><option key={o}>{o}</option>)}
                     </select>
-                    {!opNeedsValue(f.op) ? null : f.field.type === "status" ? (
+                    {!opNeedsValue(f.op) ? null : fieldMeta.type === "status" ? (
                       <select value={f.value}
                         onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,value:e.target.value}:x))}
                         style={{ flex:1, border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 5px", fontSize:11.5, background:"#fff" }}>
                         {Object.entries(statusMap).map(([k,v]) => <option key={k} value={v.label}>{v.label}</option>)}
                       </select>
-                    ) : (f.field.type === "multi_entity" || f.field.type === "entity") && (f.field.validTypes || []).length > 0 ? (
+                    ) : (fieldMeta.type === "multi_entity" || fieldMeta.type === "entity") && (fieldMeta.validTypes || []).length > 0 ? (
                       <select value={f.value}
                         onChange={e => setFilters(p=>p.map((x,j)=>j===i?{...x,value:e.target.value}:x))}
                         style={{ flex:1, border:"1px solid #DDE1E9", borderRadius:3, padding:"4px 5px", fontSize:11.5, background:"#fff" }}>
-                        {(f.field.validTypes || []).map(t => <option key={t} value={t}>{t}</option>)}
+                        {(fieldMeta.validTypes || []).map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
                     ) : (
                       <input value={f.value} placeholder="Value…"
@@ -1327,7 +1352,7 @@ export default function SGReportBuilder() {
                     )}
                   </div>
                 </div>
-              ))}
+              )})}
               <div style={{ marginTop:10 }}>
                 <div style={{ padding:"0 2px 6px", fontSize:10, fontWeight:700, color:"#8A94A6", letterSpacing:"0.08em", textTransform:"uppercase" }}>
                   Add Linked Filter Field
