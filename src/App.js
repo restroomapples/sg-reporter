@@ -74,6 +74,7 @@ export default function SGReportBuilder() {
   const [condFieldTarget, setCondFieldTarget] = useState(null); // { aggIndex, condIndex }
   const [extraConditionFields, setExtraConditionFields] = useState([]);
   const [activePanel, setActivePanel]     = useState("group"); // group | agg | filter
+  const [editingAggLabel, setEditingAggLabel] = useState(null); // { colId, value }
   const aggIdRef = useRef(1);
 
   // ── Fetch projects on mount
@@ -313,6 +314,22 @@ export default function SGReportBuilder() {
     });
   };
 
+  const updateAggCustomLabel = useCallback((colId, nextLabel) => {
+    if (!colId || colId === "__count__") return;
+    setAggFields((prev) =>
+      prev.map((field, idx) => {
+        const fieldColId = field._colId || `agg_${field.id || "field"}_${idx}`;
+        return fieldColId === colId ? { ...field, customLabel: nextLabel } : field;
+      })
+    );
+  }, []);
+
+  const commitAggLabelEdit = useCallback(() => {
+    if (!editingAggLabel?.colId) return;
+    updateAggCustomLabel(editingAggLabel.colId, editingAggLabel.value || "");
+    setEditingAggLabel(null);
+  }, [editingAggLabel, updateAggCustomLabel]);
+
   // ── All agg columns including built-in count + user-defined
   const aggCols = useMemo(() => {
     const cols = [{ id: "__count__", _colId: "__count__", label: "Count", agg: "Count", type: "number", conditions: [] }];
@@ -471,6 +488,13 @@ export default function SGReportBuilder() {
 
     return sortTree(groups);
   }, [groups, sortCol, sortDir, aggCols, filteredData, getAggNumericValue]);
+
+  useEffect(() => {
+    if (!editingAggLabel?.colId) return;
+    if (!aggCols.some((col) => col._colId === editingAggLabel.colId)) {
+      setEditingAggLabel(null);
+    }
+  }, [aggCols, editingAggLabel]);
 
   const flatRows = useMemo(() => flattenGroups(sortedGroups, expanded), [sortedGroups, expanded]);
 
@@ -1308,7 +1332,39 @@ export default function SGReportBuilder() {
                         onClick={() => handleSort(`agg:${col._colId}`)}>
                         <div style={{ display:"flex", justifyContent:"flex-end", gap:3, flexDirection:"column", alignItems:"flex-end" }}>
                           <span style={{ display:"flex", alignItems:"center", gap:3 }}>
-                            {col.customLabel || col.label}
+                            {editingAggLabel?.colId === col._colId ? (
+                              <input
+                                value={editingAggLabel.value}
+                                autoFocus
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => setEditingAggLabel((prev) => ({ ...(prev || { colId: col._colId }), value: e.target.value }))}
+                                onBlur={commitAggLabelEdit}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    commitAggLabelEdit();
+                                  }
+                                  if (e.key === "Escape") {
+                                    setEditingAggLabel(null);
+                                  }
+                                }}
+                                style={{ border:"1px solid #BDD0FF", borderRadius:3, padding:"1px 4px",
+                                  fontSize:11, fontWeight:600, color:"#1C2230", width:130, textAlign:"right", outline:"none" }}
+                              />
+                            ) : (
+                              <button
+                                onClick={(e) => e.stopPropagation()}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  if (col._colId === "__count__") return;
+                                  setEditingAggLabel({ colId: col._colId, value: col.customLabel || col.label || "" });
+                                }}
+                                title={col._colId === "__count__" ? "Count label is fixed" : "Double-click to rename"}
+                                style={{ background:"none", border:"none", padding:0, margin:0, cursor: col._colId === "__count__" ? "default" : "text",
+                                  color:"inherit", fontWeight:600, fontSize:"inherit" }}
+                              >
+                                {col.customLabel || col.label}
+                              </button>
+                            )}
                             <span style={{ fontSize:9, color:"#B0B8C6", fontWeight:400 }}>{col.agg}</span>
                             {sortCol===`agg:${col._colId}` && <span style={{ fontSize:10 }}>{sortDir==="asc"?"↑":"↓"}</span>}
                           </span>
