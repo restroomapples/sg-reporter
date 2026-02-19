@@ -1,9 +1,11 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { getEntityRefs, getFieldVal } from "../utils/reportUtils";
 
 const SG_URL = process.env.REACT_APP_SG_URL;
 
 export default function DetailPopover({ rows, fieldId, displayFieldId, entityType, statusMap, agg, aggLabel, onClose }) {
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+
   const leafRows = useMemo(
     () =>
       rows.map((r, rowIndex) => ({
@@ -63,6 +65,15 @@ export default function DetailPopover({ rows, fieldId, displayFieldId, entityTyp
     ? `${aggLabel || fieldId || "Value"} Distinct Values (${distinctGroups.length})`
     : `Records (${rows.length})`;
 
+  const toggleGroup = (groupKey) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  };
+
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
       <div style={{ position: "absolute", inset: 0, background: "rgba(10,22,40,0.4)" }} />
@@ -90,58 +101,69 @@ export default function DetailPopover({ rows, fieldId, displayFieldId, entityTyp
           {isDistinctMode
             ? distinctGroups.map((g) => (
                 <div key={g.key} style={{ borderBottom: "1px solid #F1F4FA" }}>
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 16px", justifyContent: "space-between", background: "#FAFBFE" }}
+                  <button
+                    onClick={() => toggleGroup(g.key)}
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "8px 16px",
+                      justifyContent: "space-between",
+                      background: "#FAFBFE",
+                      border: "none",
+                      cursor: "pointer",
+                    }}
                   >
-                    <span style={{ fontFamily: "monospace", fontSize: 12, color: "#0A1628", fontWeight: 700 }}>
-                      {g.id && g.type ? (
-                        <a href={`${SG_URL}/detail/${g.type}/${g.id}`} target="_blank" rel="noreferrer noopener" style={{ color: "#4A72F5", textDecoration: "none" }}>
-                          {g.label}
-                        </a>
-                      ) : (
-                        g.label
-                      )}
-                    </span>
-                    <span style={{ fontSize: 11.5, color: "#5A6478" }}>{g.count} row{g.count === 1 ? "" : "s"}</span>
-                  </div>
-                  {g.leaves.map((v) => (
-                    <div
-                      key={`${g.key}:leaf:${v.rowIndex}`}
-                      style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 16px 7px 30px", borderTop: "1px solid #F7F8FC", justifyContent: "space-between" }}
-                    >
-                      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                        <span style={{ fontFamily: "monospace", fontSize: 12, color: "#0A1628", fontWeight: 600 }}>
-                          {v.displayRefs.length > 0 ? (
-                            v.displayRefs.map((r, idx) => (
-                              <React.Fragment key={`${r.type}:${r.id}:${idx}`}>
-                                <a href={`${SG_URL}/detail/${r.type}/${r.id}`} target="_blank" rel="noreferrer noopener" style={{ color: "#4A72F5", textDecoration: "none" }}>
-                                  {r.name}
-                                </a>
-                                {idx < v.displayRefs.length - 1 ? ", " : ""}
-                              </React.Fragment>
-                            ))
-                          ) : (
-                            v.display ?? "—"
-                          )}
-                        </span>
-                        <span style={{ fontFamily: "monospace", fontSize: 10.5, color: "#7A8394" }}>
-                          ID:{" "}
-                          {v.id && entityType ? (
-                            <a
-                              href={`${SG_URL}/detail/${entityType}/${v.id}`}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              style={{ color: "#4A72F5", textDecoration: "none", fontWeight: 600 }}
-                            >
-                              {v.id}
-                            </a>
-                          ) : (
-                            v.id ?? "—"
-                          )}
-                        </span>
-                      </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                      <span style={{ color: "#5A6478", fontSize: 11, width: 14, textAlign: "center" }}>
+                        {expandedGroups.has(g.key) ? "▾" : "▸"}
+                      </span>
+                      <span style={{ fontFamily: "monospace", fontSize: 12, color: "#0A1628", fontWeight: 700, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {g.label}
+                      </span>
                     </div>
-                  ))}
+                    <span style={{ fontSize: 11.5, color: "#5A6478" }}>{g.count} row{g.count === 1 ? "" : "s"}</span>
+                  </button>
+                  {expandedGroups.has(g.key) &&
+                    g.leaves.map((v) => (
+                      <div
+                        key={`${g.key}:leaf:${v.rowIndex}`}
+                        style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 16px 7px 30px", borderTop: "1px solid #F7F8FC", justifyContent: "space-between" }}
+                      >
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <span style={{ fontFamily: "monospace", fontSize: 12, color: "#0A1628", fontWeight: 600 }}>
+                            {v.displayRefs.length > 0 ? (
+                              v.displayRefs.map((r, idx) => (
+                                <React.Fragment key={`${r.type}:${r.id}:${idx}`}>
+                                  <a href={`${SG_URL}/detail/${r.type}/${r.id}`} target="_blank" rel="noreferrer noopener" style={{ color: "#4A72F5", textDecoration: "none" }}>
+                                    {r.name}
+                                  </a>
+                                  {idx < v.displayRefs.length - 1 ? ", " : ""}
+                                </React.Fragment>
+                              ))
+                            ) : (
+                              v.display ?? "—"
+                            )}
+                          </span>
+                          <span style={{ fontFamily: "monospace", fontSize: 10.5, color: "#7A8394" }}>
+                            ID:{" "}
+                            {v.id && entityType ? (
+                              <a
+                                href={`${SG_URL}/detail/${entityType}/${v.id}`}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                style={{ color: "#4A72F5", textDecoration: "none", fontWeight: 600 }}
+                              >
+                                {v.id}
+                              </a>
+                            ) : (
+                              v.id ?? "—"
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                 </div>
               ))
             : leafRows.map((v, i) => (
