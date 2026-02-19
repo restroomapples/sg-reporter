@@ -313,6 +313,21 @@ export default function SGReportBuilder() {
       ];
     });
   };
+  const addCountAggregation = () => {
+    setAggFields((p) => [
+      ...p,
+      {
+        _colId: `agg_count_${Date.now()}_${aggIdRef.current++}`,
+        id: null,
+        type: "number",
+        label: "Count",
+        customLabel: "Count",
+        agg: "Count",
+        conjunction: "AND",
+        conditions: [],
+      },
+    ]);
+  };
   const duplicateAggregation = useCallback((index) => {
     setAggFields((prev) => {
       const source = prev[index];
@@ -600,8 +615,8 @@ export default function SGReportBuilder() {
   // RENDER
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ fontFamily:"'DM Sans', system-ui, sans-serif", background:"#ECEEF2", minHeight:"100vh",
-      display:"flex", flexDirection:"column", color:"#1C2230", fontSize:13 }}>
+    <div style={{ fontFamily:"'DM Sans', system-ui, sans-serif", background:"#ECEEF2", height:"100vh",
+      display:"flex", flexDirection:"column", color:"#1C2230", fontSize:13, overflow:"hidden" }}>
 
       {/* ── HEADER */}
       <header style={{ background:"#fff", borderBottom:"1px solid #DDE1E9", padding:"10px 20px",
@@ -698,7 +713,7 @@ export default function SGReportBuilder() {
         </div>
       </header>
 
-      <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
+      <div style={{ display:"flex", flex:1, overflow:"hidden", minHeight:0 }}>
 
         {/* ── LEFT PANEL: Builder */}
         <aside style={{ width:280, background:"#fff", borderRight:"1px solid #DDE1E9",
@@ -840,6 +855,10 @@ export default function SGReportBuilder() {
                               updated.varianceB = selectable.some((x) => x._colId === cur.varianceB && x._colId !== updated.varianceA)
                                 ? cur.varianceB
                                 : b;
+                            } else if (picked === "Count") {
+                              // Row count does not require selecting any field.
+                              updated.id = null;
+                              updated.type = "number";
                             }
                             next[i] = updated;
                             return next;
@@ -1065,7 +1084,7 @@ export default function SGReportBuilder() {
                           <button
                             onClick={() => setAggFields(p => p.map((a,j) => j!==i ? a : {
                               ...a, conditions: [...(a.conditions||[]),
-                                { field: a.id || conditionFields.find(s=>s.type==="status")?.id || conditionFields[0]?.id || "sg_status_list",
+                                { field: (a.id && conditionFieldMap.has(a.id)) ? a.id : (conditionFields.find(s=>s.type==="status")?.id || conditionFields[0]?.id || "sg_status_list"),
                                   op: "is", value: Object.values(statusMap)[0]?.label || "Final" }]
                             }))}
                             style={{ fontSize:10, color:"#4A72F5", background:"none", border:"none",
@@ -1087,6 +1106,11 @@ export default function SGReportBuilder() {
                 Add Aggregation
               </div>
               <div style={{ padding:"0 10px 6px", flexShrink:0 }}>
+                <button onClick={addCountAggregation}
+                  style={{ width:"100%", fontSize:11, padding:"5px 8px", borderRadius:4, cursor:"pointer", fontWeight:600,
+                    border:"1px solid #DDE1E9", background:"#fff", color:"#5A6478", marginBottom:6 }}>
+                  + Add Count (No Field)
+                </button>
                 <button onClick={addVarianceAggregation}
                   style={{ width:"100%", fontSize:11, padding:"5px 8px", borderRadius:4, cursor:"pointer", fontWeight:600,
                     border:"1px solid #DDE1E9", background:"#fff", color:"#5A6478" }}>
@@ -1100,7 +1124,7 @@ export default function SGReportBuilder() {
                     onAdd={f => setAggFields(p => [...p, {
                       ...f,
                       _colId: `agg_${f.id}_${Date.now()}_${aggIdRef.current++}`,
-                      agg: f.type==="number" ? "Sum" : "Count",
+                      agg: f.type==="number" ? "Sum" : "Count Distinct",
                       conjunction: "AND",
                       conditions: [],
                       customLabel: f.label,
@@ -1295,7 +1319,7 @@ export default function SGReportBuilder() {
         </aside>
 
         {/* ── RIGHT: LIVE REPORT TABLE */}
-        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", minWidth:0 }}>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", minWidth:0, minHeight:0 }}>
 
           {/* Active config bar */}
           <div style={{ background:"#F7F8FC", borderBottom:"1px solid #DDE1E9", padding:"8px 16px",
@@ -1322,7 +1346,7 @@ export default function SGReportBuilder() {
           </div>
 
           {/* Table */}
-          <div style={{ flex:1, overflow:"auto" }}>
+          <div style={{ flex:1, overflow:"auto", minHeight:0 }}>
             {dataLoading ? (
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:200,
                 color:"#8A94A6", fontSize:13 }}>
