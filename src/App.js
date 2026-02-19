@@ -845,7 +845,8 @@ export default function SGReportBuilder() {
                             return next;
                           })}
                           style={{ border:"1px solid #DDE1E9", borderRadius:3, padding:"1px 4px",
-                            fontSize:11, color:"#2D3748", background:"#fff", cursor:"pointer" }}>
+                            fontSize:11, color:"#2D3748", background:"#fff", cursor:"pointer",
+                            maxWidth:98, minWidth:74, width:"22%", flexShrink:1 }}>
                           {AGGS.map(a => <option key={a}>{a}</option>)}
                         </select>
                         {/* Condition toggle — shows count badge if conditions exist */}
@@ -1019,7 +1020,10 @@ export default function SGReportBuilder() {
                                 onClick={() => setAggFields(p => p.map((a,j) => j!==i ? a : {
                                   ...a, conditions: a.conditions.filter((_,k) => k!==ci)
                                 }))}
-                                style={{ background:"none", border:"none", cursor:"pointer", color:"#B04040", fontSize:10, padding:0 }}>✕</button>
+                                title="Remove condition"
+                                style={{ width:18, height:18, display:"inline-flex", alignItems:"center", justifyContent:"center",
+                                  background:"#FFF7F6", border:"1px solid #E6B1AC", borderRadius:3, cursor:"pointer",
+                                  color:"#B42318", fontSize:10.5, padding:0, flexShrink:0 }}>✕</button>
                             </div>
                           ))}
                           {condFieldTarget?.aggIndex === i && (
